@@ -1,8 +1,10 @@
 # Retry Lab
 
-Crash a worker in the middle of a simulated INR 500 payment and replay what happens when the queue delivers the job again.
+Crash a worker in the middle of a simulated ₹500 payment and replay what happens when the queue delivers the job again.
 
 [Try the live demo](https://yashraj-gaikwad.github.io/retry-lab/)
+
+Written in [Blood](https://github.com/anomalyco/blood). Start with the [shared simulation](simulation.blood), [WebAssembly export](browser.blood), or [terminal CLI](main.blood).
 
 ## Browser
 
@@ -32,15 +34,15 @@ blood run -- replay claim-first after-claim
 blood run -- replay provider-key after-charge
 ```
 
-`demo` (the default) runs those three replays. `scan` lists the outcome at every modeled crash point. `replay` prints the full trace for a single strategy and crash point. Use `blood run -- --help` for the available inputs.
+`demo` (the default) runs the three replays below. `scan` lists all eight applicable strategy and crash-point pairs. For example, only `claim-first` saves a claim and can crash at `after-claim`. `replay` prints the full trace for one pair. Use `blood run -- --help` for the available inputs.
 
 On Windows, build a standalone executable with `blood build -o out/retry-lab.exe` from a developer shell with Clang available. Run it with `./out/retry-lab.exe demo`.
 
 | Strategy | Crash point | Total charged |
 | --- | --- | ---: |
-| `charge-first` | After the provider charges, before the worker records completion | INR 1,000 |
-| `claim-first` | After the worker records a claim, before the provider charges | INR 0 |
-| `provider-key` | After the provider charges, before the worker acknowledges | INR 500 |
+| `charge-first` | After the provider charges, before the worker records completion | ₹1,000 |
+| `claim-first` | After the worker records a claim, before the provider charges | ₹0 |
+| `provider-key` | After the provider charges, before the worker acknowledges | ₹500 |
 
 The model uses one job, one crash, and one redelivery. Worker claims, completion records, and provider receipts survive the simulated crash. The fake provider honors one stable key for that payment. The app runs entirely in memory and makes no payment or network calls.
 
