@@ -2,9 +2,11 @@
 
 Crash a worker in the middle of a simulated INR 500 payment and replay what happens when the queue delivers the job again.
 
+[Try the live demo](https://yashraj-gaikwad.github.io/retry-lab/)
+
 ## Browser
 
-Serve the `web` directory and open [Retry Lab](http://127.0.0.1:4174/):
+To run it locally, serve the `web` directory and open [Retry Lab](http://127.0.0.1:4174/):
 
 ```sh
 python -m http.server 4174 --bind 127.0.0.1 --directory web
