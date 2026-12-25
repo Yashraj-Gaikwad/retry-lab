@@ -22,6 +22,8 @@ To rebuild the WebAssembly file, use Blood 0.0.23 with Clang that supports `wasm
 blood build retry_lab.browser_replay --dev --opt z --emit cdylib --target wasm32 -o web/retry-lab.wasm
 ```
 
+The GitHub Pages workflow runs the Blood tests and rebuilds the demo from source before publishing.
+
 ## Terminal
 
 Install [Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23) and its native build prerequisites for your platform. From this directory, run:
@@ -36,7 +38,7 @@ blood run -- replay provider-key after-charge
 
 `demo` (the default) runs the three replays below. `scan` lists all eight applicable strategy and crash-point pairs. For example, only `claim-first` saves a claim and can crash at `after-claim`. `replay` prints the full trace for one pair. Use `blood run -- --help` for the available inputs.
 
-On Windows, build a standalone executable with `blood build -o out/retry-lab.exe` from a developer shell with Clang available. Run it with `./out/retry-lab.exe demo`.
+On Windows, install the [Blood Windows prerequisites](https://github.com/anomalyco/blood/blob/v0.0.23/docs/windows-bootstrap.md). From a developer shell with Clang available, run `blood build -o out/retry-lab.exe` and then `./out/retry-lab.exe demo`.
 
 | Strategy | Crash point | Total charged |
 | --- | --- | ---: |
@@ -47,3 +49,9 @@ On Windows, build a standalone executable with `blood build -o out/retry-lab.exe
 The model uses one job, one crash, and one redelivery. Worker claims, completion records, and provider receipts survive the simulated crash. The fake provider honors one stable key for that payment. The app runs entirely in memory and makes no payment or network calls.
 
 Run all tests with `blood test`. Use `blood test simulation.blood --engine vm` to run just the simulation tests without the native linker.
+
+## License
+
+[MIT](LICENSE)
+
+The compiled WebAssembly includes the Blood runtime. Its upstream licenses and notices are in [licenses/blood](licenses/blood).

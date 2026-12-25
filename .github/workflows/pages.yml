@@ -4,7 +4,10 @@ on:
   push:
     branches: [main]
     paths:
+      - '*.blood'
       - 'web/**'
+      - 'LICENSE'
+      - 'licenses/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -14,7 +17,7 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       pages: write
@@ -29,6 +32,32 @@ jobs:
           persist-credentials: false
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+      - name: Install Blood and the WebAssembly linker
+        run: |
+          if ! command -v wasm-ld-21 >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y lld-21
+          fi
+
+          toolchain="$RUNNER_TEMP/blood"
+          archive="$toolchain/blood-0.0.23-linux-x86_64.tar.gz"
+          mkdir -p "$toolchain"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-linux-x86_64.tar.gz \
+            --output "$archive"
+          printf '%s  %s\n' 22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$toolchain"
+          compiler=$(find "$toolchain" -type f -name blood -print -quit)
+          test -n "$compiler"
+          dirname "$compiler" >> "$GITHUB_PATH"
+      - name: Test Blood and rebuild the browser demo
+        env:
+          BLOOD_CC: clang-21
+          BLOOD_WASM_LD: wasm-ld-21
+        run: |
+          blood test
+          blood build retry_lab.browser_replay --dev --opt z --emit cdylib --target wasm32 -o web/retry-lab.wasm
+          cp -R LICENSE licenses web/
       - name: Upload browser demo
         uses: actions/upload-pages-artifact@v4
         with:

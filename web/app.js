@@ -43,6 +43,7 @@ const result = document.querySelector("#result");
 const resultTitle = document.querySelector("#result-title");
 const resultDetail = document.querySelector("#result-detail");
 const resultAmount = document.querySelector("#result-amount");
+const providerAssumption = document.querySelector("#provider-assumption");
 const runtime = document.querySelector("#runtime");
 const error = document.querySelector("#load-error");
 const amounts = new Intl.NumberFormat("en-IN");
@@ -112,6 +113,7 @@ function render() {
   phase.textContent = { ready: "Ready to crash", crashed: "Worker crashed", complete: "Replay complete" }[state];
   crashButton.disabled = state === "crashed";
   replayButton.disabled = state === "ready";
+  providerAssumption.hidden = !completed || controls.querySelector(":checked").value !== "2";
 
   if (completed) {
     const [title, detail, tone] = outcomes[scenario.charges];
@@ -182,6 +184,10 @@ replayButton.addEventListener("click", () => {
   scenario = decodeReplay(replayInBlood(strategy, Number(pointControl.value)));
   state = "complete";
   render();
+  if (result.getBoundingClientRect().bottom > window.innerHeight) {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    result.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "instant" : "smooth" });
+  }
 });
 
 start();

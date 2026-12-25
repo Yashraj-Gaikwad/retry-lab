@@ -69,7 +69,11 @@
           <p class="empty-line">Loading the simulated payment…</p>
         </div>
         <div class="result" id="result">
-          <div><strong id="result-title">Payment outcome</strong><p id="result-detail">The final amount appears after replay.</p></div>
+          <div>
+            <strong id="result-title">Payment outcome</strong>
+            <p id="result-detail">The final amount appears after replay.</p>
+            <p id="provider-assumption" hidden>This strategy assumes the provider keeps the key across retries and returns the original receipt without charging again.</p>
+          </div>
           <span class="result-amount" id="result-amount" aria-hidden="true">—</span>
         </div>
       </section>

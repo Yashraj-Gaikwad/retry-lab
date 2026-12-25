@@ -1,0 +1,15 @@
+namespace retry_lab
+
+test "browser replays encode default outcomes and timeline events" {
+    // The first digit from the right is the charge count. Each following digit is an event.
+    assert browser_replay(0, 3) == 0x9871ba712
+    assert browser_replay(1, 2) == 0x31ba210
+    assert browser_replay(2, 3) == 0x9651ba7511
+}
+
+test "browser replays reject unknown and unreachable crash points" {
+    assert browser_replay(2, 2) == 0
+    assert browser_replay(0, 0) == 0
+    assert browser_replay(0, 5) == 0
+    assert browser_replay(3, 1) == 0
+}
