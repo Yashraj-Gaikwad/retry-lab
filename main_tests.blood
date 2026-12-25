@@ -1,0 +1,27 @@
+namespace retry_lab
+
+test "the replay command prints the trace and total" {
+    provide { std.sys.Env.Test, std.sys.Stdio.Capture } {
+        std.sys.Env.Test.push_arg("replay")
+        std.sys.Env.Test.push_arg("provider-key")
+        std.sys.Env.Test.push_arg("after-charge")
+
+        assert main()? == 0
+        let output = std.sys.Stdio.Capture.stdout_text()?
+        assert output.contains("CRASH (after-charge)")
+        assert output.contains("Attempt 2 (job redelivered)")
+        assert output.contains("INR 500 (one payment)")
+    }
+}
+
+test "the replay command rejects crash points the strategy never reaches" {
+    provide { std.sys.Env.Test, std.sys.Stdio.Capture } {
+        std.sys.Env.Test.push_arg("replay")
+        std.sys.Env.Test.push_arg("provider-key")
+        std.sys.Env.Test.push_arg("after-claim")
+
+        assert main()? == 2
+        assert std.sys.Stdio.Capture.stderr_text()?.contains("provider-key has no 'after-claim' step")
+        assert std.sys.Stdio.Capture.stdout_text()?.is_empty()
+    }
+}

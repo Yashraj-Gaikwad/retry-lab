@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Retry Lab</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-content">
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Retry Lab</a>
+      <span class="runtime" id="runtime"><span aria-hidden="true"></span>Loading Blood engine</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <h1 id="page-title">Crash a payment worker.</h1>
+        <p>Pick a retry strategy, interrupt a simulated payment, and replay the job to see what the customer gets charged.</p>
+      </div>
+      <dl class="job">
+        <div><dt>Payment job</dt><dd><code>order-001</code></dd></div>
+        <div><dt>Expected charge</dt><dd class="job-amount">₹500</dd></div>
+      </dl>
+    </section>
+
+    <div class="lab">
+      <section class="controls" aria-labelledby="setup-heading">
+        <h2 id="setup-heading">Experiment setup</h2>
+        <fieldset id="strategies" disabled>
+          <legend>Retry strategy</legend>
+          <label class="strategy">
+            <input type="radio" name="strategy" value="0" checked>
+            <span><strong>Charge first</strong><small>Charge, then record completion.</small></span>
+          </label>
+          <label class="strategy">
+            <input type="radio" name="strategy" value="1">
+            <span><strong>Claim first</strong><small>Save a claim before charging.</small></span>
+          </label>
+          <label class="strategy">
+            <input type="radio" name="strategy" value="2">
+            <span><strong>Provider key</strong><small>Reuse the same key on every attempt.</small></span>
+          </label>
+        </fieldset>
+
+        <div class="crash-control">
+          <label for="crash-point">Crash point</label>
+          <select id="crash-point" disabled><option value="3">After provider charges</option></select>
+        </div>
+
+        <div class="actions">
+          <button class="button primary" type="button" id="crash" disabled>Crash worker</button>
+          <button class="button secondary" type="button" id="replay" disabled>Replay</button>
+        </div>
+      </section>
+
+      <section class="execution" aria-labelledby="timeline-heading">
+        <div class="execution-header">
+          <h2 id="timeline-heading">Execution timeline</h2>
+          <span class="phase" id="phase">Loading</span>
+        </div>
+        <p class="sr-only" id="announcement" role="status" aria-atomic="true"></p>
+        <p class="load-error" id="load-error" hidden></p>
+        <div class="attempts" id="timeline" aria-busy="true">
+          <p class="empty-line">Loading the simulated payment…</p>
+        </div>
+        <div class="result" id="result">
+          <div><strong id="result-title">Payment outcome</strong><p id="result-detail">The final amount appears after replay.</p></div>
+          <span class="result-amount" id="result-amount" aria-hidden="true">—</span>
+        </div>
+      </section>
+    </div>
+    <p class="footnote">One simulated job, one crash, one redelivery.</p>
+  </main>
+</body>
+</html>

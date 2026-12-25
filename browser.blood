@@ -1,0 +1,45 @@
+namespace retry_lab
+
+fn event_code(event: Event) -> u64 {
+    match event {
+        .Received => 1,
+        .Claimed => 2,
+        .SkippedClaim => 3,
+        .SkippedRecorded => 4,
+        .SentKey => 5,
+        .ReusedReceipt => 6,
+        .Charged => 7,
+        .Recorded => 8,
+        .Acknowledged => 9,
+        .Crashed => 10,
+        .Redelivered => 11,
+    }
+}
+
+/// Zero rejects an invalid scenario. Otherwise the low nibble is the charge count,
+/// followed by one nibble per event in timeline order. Event code zero ends the trace.
+@export("retry_lab_replay")
+pub fn browser_replay(strategy_id: u32, point_id: u32) -> u64 {
+    let strategy: Strategy = match strategy_id {
+        0 => .ChargeFirst,
+        1 => .ClaimFirst,
+        2 => .ProviderKey,
+        _ => return 0,
+    }
+    let point: CrashPoint = match point_id {
+        1 => .AfterReceive,
+        2 => .AfterClaim,
+        3 => .AfterCharge,
+        4 => .AfterRecord,
+        _ => return 0,
+    }
+    if !supports(strategy, point) { return 0 }
+
+    let result = replay(strategy, point)
+    assert result.events.len() <= 15
+    let packed = result.charges
+    for i in 0..result.events.len() {
+        packed = packed | (event_code(result.events[i]) << ((i + 1) * 4))
+    }
+    packed
+}

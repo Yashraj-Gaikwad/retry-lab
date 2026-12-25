@@ -1,0 +1,98 @@
+namespace retry_lab
+
+fn usage() -> str {
+    "Retry Lab | one simulated INR 500 payment\n\nUsage:\n  retry-lab [demo]\n  retry-lab replay <strategy> <crash-point>\n  retry-lab scan\n\nStrategies: charge-first, claim-first, provider-key\nCrash points: none, after-receive, after-claim (claim-first only),\n              after-charge, after-record (charge-first only)\n"
+}
+
+fn parse_strategy(name: str) -> Option<Strategy> {
+    match name {
+        "charge-first" => .Some(.ChargeFirst),
+        "claim-first" => .Some(.ClaimFirst),
+        "provider-key" => .Some(.ProviderKey),
+        _ => .None,
+    }
+}
+
+fn parse_crash(name: str) -> Option<CrashPoint> {
+    match name {
+        "none" => .Some(.Never),
+        "after-receive" => .Some(.AfterReceive),
+        "after-claim" => .Some(.AfterClaim),
+        "after-charge" => .Some(.AfterCharge),
+        "after-record" => .Some(.AfterRecord),
+        _ => .None,
+    }
+}
+
+fn show_replay(strategy: Strategy, point: CrashPoint) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let result = replay(strategy, point)
+    let total = result.charges * 500
+    std.sys.Stdio.write_out("${strategy_name(strategy)} / ${crash_name(point)}\n${trace_text(result)}Result: ${result.charges} charge(s), INR $total (${outcome(result.charges)})\n\n")?
+}
+
+fn show_demo() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    show_replay(.ChargeFirst, .AfterCharge)?
+    show_replay(.ClaimFirst, .AfterClaim)?
+    show_replay(.ProviderKey, .AfterCharge)?
+}
+
+fn show_scan() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let strategies: [Strategy; 3] = [.ChargeFirst, .ClaimFirst, .ProviderKey]
+    let points: [CrashPoint; 4] = [.AfterReceive, .AfterClaim, .AfterCharge, .AfterRecord]
+    for strategy in strategies {
+        for point in points {
+            if supports(strategy, point) {
+                let result = replay(strategy, point)
+                let total = result.charges * 500
+                std.sys.Stdio.write_out("${strategy_name(strategy)} / ${crash_name(point)}: INR $total (${outcome(result.charges)})\n")?
+                if result.charges != 1 {
+                    std.sys.Stdio.write_out("  Replay: blood run -- replay ${strategy_name(strategy)} ${crash_name(point)}\n")?
+                }
+            }
+        }
+    }
+}
+
+fn usage_error(message: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("$message\n\n${usage()}")
+    2
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() == 0 {
+        show_demo()?
+        return 0
+    }
+
+    let command = args[0]
+    if args.len() == 1 {
+        if command == "help" || command == "--help" || command == "-h" {
+            std.sys.Stdio.write_out(usage())?
+            return 0
+        }
+        if command == "demo" {
+            show_demo()?
+            return 0
+        }
+        if command == "scan" {
+            show_scan()?
+            return 0
+        }
+    }
+
+    if command != "replay" || args.len() != 3 {
+        return usage_error("Expected demo, scan, or replay with a strategy and crash point.")
+    }
+    let .Some(strategy) = parse_strategy(args[1]) else {
+        return usage_error("Unknown strategy '${args[1]}'.")
+    }
+    let .Some(point) = parse_crash(args[2]) else {
+        return usage_error("Unknown crash point '${args[2]}'.")
+    }
+    if !supports(strategy, point) {
+        return usage_error("${strategy_name(strategy)} has no '${crash_name(point)}' step.")
+    }
+    show_replay(strategy, point)?
+    0
+}

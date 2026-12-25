@@ -1,0 +1,6 @@
+Package {
+    name: "retry_lab"
+    entry: "retry_lab.main"
+    toolchain: "0.0.23"
+    ffi: Ffi { symbols: ["retry_lab_replay"] }
+}

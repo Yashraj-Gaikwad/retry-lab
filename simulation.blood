@@ -1,0 +1,161 @@
+namespace retry_lab
+
+@derive(Copy, Eq)
+enum Strategy { ChargeFirst, ClaimFirst, ProviderKey }
+
+@derive(Copy, Eq)
+enum CrashPoint { Never, AfterReceive, AfterClaim, AfterCharge, AfterRecord }
+
+@derive(Copy, Eq)
+enum Event {
+    Received, Claimed, SkippedClaim, SkippedRecorded, SentKey, ReusedReceipt,
+    Charged, Recorded, Acknowledged, Crashed, Redelivered,
+}
+
+@derive(Copy)
+struct Payment {
+    charges: u64 = 0
+    claimed: bool = false
+    recorded: bool = false
+}
+
+struct Replay {
+    charges: u64
+    point: CrashPoint
+    events: Vec<Event>
+}
+
+fn strategy_name(strategy: Strategy) -> str {
+    match strategy {
+        .ChargeFirst => "charge-first",
+        .ClaimFirst => "claim-first",
+        .ProviderKey => "provider-key",
+    }
+}
+
+fn crash_name(point: CrashPoint) -> str {
+    match point {
+        .Never => "none",
+        .AfterReceive => "after-receive",
+        .AfterClaim => "after-claim",
+        .AfterCharge => "after-charge",
+        .AfterRecord => "after-record",
+    }
+}
+
+fn supports(strategy: Strategy, point: CrashPoint) -> bool {
+    match point {
+        .AfterClaim => strategy == .ClaimFirst,
+        .AfterRecord => strategy == .ChargeFirst,
+        _ => true,
+    }
+}
+
+fn attempt(strategy: Strategy, stop: CrashPoint, mut payment: Payment, mut events: Vec<Event>) -> bool {
+    events.push(.Received)
+    if stop == .AfterReceive { return false }
+
+    if strategy == .ClaimFirst {
+        if payment.claimed {
+            events.push(.SkippedClaim)
+            return true
+        }
+        payment.claimed = true
+        events.push(.Claimed)
+        if stop == .AfterClaim { return false }
+    }
+
+    if strategy == .ChargeFirst && payment.recorded {
+        events.push(.SkippedRecorded)
+        return true
+    }
+
+    if strategy == .ProviderKey {
+        events.push(.SentKey)
+    }
+    // This model has one payment and one fixed key. A prior charge is its receipt.
+    if strategy == .ProviderKey && payment.charges > 0 {
+        events.push(.ReusedReceipt)
+    } else {
+        payment.charges += 1
+        events.push(.Charged)
+    }
+    if stop == .AfterCharge { return false }
+
+    if strategy == .ChargeFirst {
+        payment.recorded = true
+        events.push(.Recorded)
+        if stop == .AfterRecord { return false }
+    }
+
+    events.push(.Acknowledged)
+    true
+}
+
+fn replay(strategy: Strategy, point: CrashPoint) -> Replay {
+    let payment = Payment {}
+    let events: Vec<Event> = []
+    if !attempt(strategy, point, mut payment, mut events) {
+        events.push(.Crashed)
+        events.push(.Redelivered)
+        let acknowledged = attempt(strategy, .Never, mut payment, mut events)
+        assert acknowledged
+    }
+    Replay { charges: payment.charges, point, events }
+}
+
+fn trace_text(result: Replay) -> str {
+    let trace = "Attempt 1\n"
+    for event in result.events {
+        trace.push(match event {
+            .Received => "  Worker receives the payment job.\n",
+            .Claimed => "  Worker saves a claim for the job.\n",
+            .SkippedClaim => "  Worker sees an existing claim, skips charging, and acknowledges.\n",
+            .SkippedRecorded => "  Worker sees completed payment, skips charging, and acknowledges.\n",
+            .SentKey => "  Worker sends the stable provider key order-001.\n",
+            .ReusedReceipt => "  Provider returns the original receipt.\n",
+            .Charged => "  Provider charges INR 500.\n",
+            .Recorded => "  Worker records payment completion.\n",
+            .Acknowledged => "  Worker acknowledges the job.\n",
+            .Crashed => "  CRASH (${crash_name(result.point)}). No acknowledgement was sent.\n",
+            .Redelivered => "Attempt 2 (job redelivered)\n",
+        })
+    }
+    trace
+}
+
+fn outcome(charges: u64) -> str {
+    match charges {
+        0 => "missed payment",
+        1 => "one payment",
+        _ => "duplicate payment",
+    }
+}
+
+test "charge-first duplicates only between charging and recording" {
+    assert replay(.ChargeFirst, .Never).charges == 1
+    assert replay(.ChargeFirst, .AfterReceive).charges == 1
+    assert replay(.ChargeFirst, .AfterCharge).charges == 2
+    assert replay(.ChargeFirst, .AfterRecord).charges == 1
+}
+
+test "claim-first loses only the payment claimed before a charge" {
+    assert replay(.ClaimFirst, .Never).charges == 1
+    assert replay(.ClaimFirst, .AfterReceive).charges == 1
+    assert replay(.ClaimFirst, .AfterClaim).charges == 0
+    assert replay(.ClaimFirst, .AfterCharge).charges == 1
+}
+
+test "the provider key keeps one payment at every applicable point" {
+    assert replay(.ProviderKey, .Never).charges == 1
+    assert replay(.ProviderKey, .AfterReceive).charges == 1
+    assert replay(.ProviderKey, .AfterCharge).charges == 1
+    assert trace_text(replay(.ProviderKey, .AfterCharge)).contains("returns the original receipt")
+}
+
+test "the same crash can be replayed deterministically" {
+    let first = replay(.ChargeFirst, .AfterCharge)
+    let second = replay(.ChargeFirst, .AfterCharge)
+    assert trace_text(first) == trace_text(second)
+    assert trace_text(first).contains("Attempt 2 (job redelivered)")
+}
